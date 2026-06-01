@@ -1,0 +1,106 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-linux:
+    name: Build Linux
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          target: x86_64-unknown-linux-gnu
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --target x86_64-unknown-linux-gnu
+      - name: Create artifact
+        run: |
+          mkdir -p dist
+          cp target/x86_64-unknown-linux-gnu/release/sett dist/sett-linux-x86_64
+          chmod +x dist/sett-linux-x86_64
+          tar -czf dist/sett-linux-x86_64.tar.gz -C dist sett-linux-x86_64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sett-linux-x86_64
+          path: dist/sett-linux-x86_64.tar.gz
+          if-no-files-found: error
+
+  build-macos:
+    name: Build macOS
+    strategy:
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            name: arm64
+            os: macos-latest
+          - target: x86_64-apple-darwin
+            name: x86_64
+            os: macos-13
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          target: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - run: cargo build --release --target ${{ matrix.target }}
+      - name: Create artifact
+        run: |
+          mkdir -p dist
+          cp target/${{ matrix.target }}/release/sett dist/sett-macos-${{ matrix.name }}
+          chmod +x dist/sett-macos-${{ matrix.name }}
+          tar -czf dist/sett-macos-${{ matrix.name }}.tar.gz -C dist sett-macos-${{ matrix.name }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sett-macos-${{ matrix.name }}
+          path: dist/sett-macos-${{ matrix.name }}.tar.gz
+          if-no-files-found: error
+
+  create-release:
+    name: Create Release
+    needs: [build-linux, build-macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+
+      - name: Prepare release assets
+        run: |
+          ls -la dist/
+          mkdir -p release
+          for dir in dist/*/; do
+            cp "$dir"*.tar.gz release/ 2>/dev/null || true
+          done
+          ls -la release/
+
+      - name: Generate checksums
+        working-directory: release
+        run: |
+          sha256sum *.tar.gz > checksums-sha256.txt
+          cat checksums-sha256.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Sett ${{ github.ref_name }}
+          generate_release_notes: true
+          draft: false
+          prerelease: false
+          files: |
+            release/*.tar.gz
+            release/checksums-sha256.txt

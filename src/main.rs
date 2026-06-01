@@ -23,21 +23,15 @@ use ui::terminal::TerminalUI;
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt()
         .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "warn".into()),
+            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "warn".into()),
         )
         .init();
 
     let config = Config::load();
-    let api_key = config.api_key().ok_or_else(|| {
-        "No API key found. Set OPENROUTER_API_KEY or OPENAI_API_KEY environment variable, \
-         or add api_key to your config file."
-    })?;
+    let api_key = config.api_key().ok_or("No API key found. Set OPENROUTER_API_KEY or OPENAI_API_KEY environment variable, or add api_key to your config file.")?;
 
-    let mut provider: Box<dyn LLMProvider> = Box::new(OpenRouterProvider::new(
-        api_key,
-        config.model.model.clone(),
-    ));
+    let mut provider: Box<dyn LLMProvider> =
+        Box::new(OpenRouterProvider::new(api_key, config.model.model.clone()));
     if let Some(base_url) = &config.model.base_url {
         provider.set_base_url(base_url.clone());
     }
@@ -70,7 +64,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 mcp_clients.push(client);
             }
             Err(e) => {
-                eprintln!("Warning: Failed to connect MCP server '{}': {}", mcp_cfg.name, e);
+                eprintln!(
+                    "Warning: Failed to connect MCP server '{}': {}",
+                    mcp_cfg.name, e
+                );
             }
         }
     }
@@ -86,10 +83,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-async fn run_repl(
-    mut agent: Agent,
-    ui: &mut TerminalUI,
-) -> Result<(), Box<dyn std::error::Error>> {
+async fn run_repl(mut agent: Agent, ui: &mut TerminalUI) -> Result<(), Box<dyn std::error::Error>> {
     while !ui.should_quit() {
         let input = match ui.read_input("  > ") {
             Some(s) => s,

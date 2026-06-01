@@ -12,9 +12,8 @@ pub struct MCPClient {
     command: String,
     args: Vec<String>,
     request_id: Mutex<u64>,
-    pending_responses: std::sync::Arc<
-        tokio::sync::Mutex<HashMap<String, tokio::sync::oneshot::Sender<Value>>>,
-    >,
+    pending_responses:
+        std::sync::Arc<tokio::sync::Mutex<HashMap<String, tokio::sync::oneshot::Sender<Value>>>>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -99,14 +98,17 @@ impl MCPClient {
             }
         });
 
-        self.send_request("initialize", Some(json!({
-            "protocolVersion": "2024-11-05",
-            "capabilities": {},
-            "clientInfo": {
-                "name": "sett",
-                "version": "0.1.0"
-            }
-        })))
+        self.send_request(
+            "initialize",
+            Some(json!({
+                "protocolVersion": "2024-11-05",
+                "capabilities": {},
+                "clientInfo": {
+                    "name": "sett",
+                    "version": "0.1.0"
+                }
+            })),
+        )
         .await?;
 
         Ok(())

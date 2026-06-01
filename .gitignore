@@ -1,2 +1,7 @@
 /target
 .fastembed_cache
+
+# Config files that may contain API keys
+.sett.yaml
+sett.yaml
+*.local

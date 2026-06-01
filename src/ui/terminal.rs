@@ -44,10 +44,7 @@ impl TerminalUI {
     }
 
     pub fn read_input(&mut self, prompt: &str) -> Option<String> {
-        let input = self
-            .reader
-            .readline(prompt)
-            .map(|s| s.trim().to_string());
+        let input = self.reader.readline(prompt).map(|s| s.trim().to_string());
 
         match input {
             Ok(line) => {
@@ -96,9 +93,7 @@ impl TerminalUI {
     pub fn display_tool_call(&self, name: &str, args: &str) {
         println!(
             "  {}",
-            format!("⚡ {} {}", name, args)
-                .with(Color::Yellow)
-                .italic()
+            format!("⚡ {} {}", name, args).with(Color::Yellow).italic()
         );
     }
 
@@ -109,21 +104,14 @@ impl TerminalUI {
         if result.lines().count() > 20 {
             println!(
                 "  {}",
-                "... (output truncated)"
-                    .with(Color::DarkGrey)
-                    .italic()
+                "... (output truncated)".with(Color::DarkGrey).italic()
             );
         }
         println!();
     }
 
     pub fn display_error(&self, error: &str) {
-        println!(
-            "  {}",
-            format!("Error: {}", error)
-                .with(Color::Red)
-                .bold()
-        );
+        println!("  {}", format!("Error: {}", error).with(Color::Red).bold());
     }
 
     pub fn display_info(&self, info: &str) {

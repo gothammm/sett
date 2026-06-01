@@ -142,7 +142,9 @@ impl LLMProvider for OpenRouterProvider {
                                         return;
                                     }
 
-                                    if let Some(choices) = json.get("choices").and_then(|c| c.as_array()) {
+                                    if let Some(choices) =
+                                        json.get("choices").and_then(|c| c.as_array())
+                                    {
                                         for choice in choices {
                                             if let Some(delta) =
                                                 choice.get("delta").and_then(|d| d.as_object())
@@ -151,10 +153,9 @@ impl LLMProvider for OpenRouterProvider {
                                                     delta.get("content").and_then(|c| c.as_str())
                                                 {
                                                     if !content.is_empty() {
-                                                        let _ = tx
-                                                            .send(StreamEvent::Chunk(
-                                                                content.to_string(),
-                                                            ));
+                                                        let _ = tx.send(StreamEvent::Chunk(
+                                                            content.to_string(),
+                                                        ));
                                                     }
                                                 }
 
@@ -166,7 +167,8 @@ impl LLMProvider for OpenRouterProvider {
                                                         let index = tc
                                                             .get("index")
                                                             .and_then(|i| i.as_u64())
-                                                            .unwrap_or(0) as u32;
+                                                            .unwrap_or(0)
+                                                            as u32;
                                                         let entry = tool_call_buffers
                                                             .entry(index)
                                                             .or_insert_with(|| ToolCallDelta {
@@ -176,12 +178,10 @@ impl LLMProvider for OpenRouterProvider {
                                                                 arguments: String::new(),
                                                             });
 
-                                                        if let Some(id) = tc
-                                                            .get("id")
-                                                            .and_then(|i| i.as_str())
+                                                        if let Some(id) =
+                                                            tc.get("id").and_then(|i| i.as_str())
                                                         {
-                                                            entry.id =
-                                                                Some(id.to_string());
+                                                            entry.id = Some(id.to_string());
                                                         }
 
                                                         if let Some(func) = tc
@@ -192,16 +192,14 @@ impl LLMProvider for OpenRouterProvider {
                                                                 .get("name")
                                                                 .and_then(|n| n.as_str())
                                                             {
-                                                                entry.name =
-                                                                    Some(name.to_string());
+                                                                entry.name = Some(name.to_string());
                                                             }
 
                                                             if let Some(args) = func
                                                                 .get("arguments")
                                                                 .and_then(|a| a.as_str())
                                                             {
-                                                                entry.arguments
-                                                                    .push_str(args);
+                                                                entry.arguments.push_str(args);
                                                             }
                                                         }
                                                     }
@@ -214,12 +212,10 @@ impl LLMProvider for OpenRouterProvider {
                                                     if finish_reason == "tool_calls"
                                                         && !tool_call_buffers.is_empty()
                                                     {
-                                                        let mut sorted: Vec<_> =
-                                                            tool_call_buffers
-                                                                .into_values()
-                                                                .collect();
-                                                        sorted
-                                                            .sort_by_key(|t| t.index);
+                                                        let mut sorted: Vec<_> = tool_call_buffers
+                                                            .into_values()
+                                                            .collect();
+                                                        sorted.sort_by_key(|t| t.index);
                                                         for tc_delta in sorted {
                                                             let _ = tx.send(
                                                                 StreamEvent::ToolCallDelta(
@@ -245,10 +241,7 @@ impl LLMProvider for OpenRouterProvider {
                         }
                     }
                     Err(e) => {
-                        let _ = tx.send(StreamEvent::Error(format!(
-                            "Stream read error: {}",
-                            e
-                        )));
+                        let _ = tx.send(StreamEvent::Error(format!("Stream read error: {}", e)));
                         return;
                     }
                 }

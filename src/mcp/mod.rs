@@ -1,7 +1,7 @@
 pub mod client;
 
-use crate::tools::ToolResult;
 use crate::tools::Tool;
+use crate::tools::ToolResult;
 use async_trait::async_trait;
 use client::MCPClient;
 use serde_json::Value;

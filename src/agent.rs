@@ -101,8 +101,7 @@ When you are absolutely done and the task is complete, provide a brief summary o
                 return Ok(content);
             }
 
-            self.messages
-                .push(ChatMessage::assistant(Some(content)));
+            self.messages.push(ChatMessage::assistant(Some(content)));
 
             tool_call_count += tool_calls.len() as u32;
             if tool_call_count > MAX_TOOL_CALLS {

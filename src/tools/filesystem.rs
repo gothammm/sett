@@ -158,7 +158,11 @@ async fn op_write(args: &Value) -> ToolResult {
     };
 
     match write_file(file_path, content).await {
-        Ok(_) => ok(format!("Successfully wrote {} bytes to {}", content.len(), file_path)),
+        Ok(_) => ok(format!(
+            "Successfully wrote {} bytes to {}",
+            content.len(),
+            file_path
+        )),
         Err(e) => err(&e),
     }
 }

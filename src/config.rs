@@ -76,14 +76,12 @@ impl Config {
         for path in &config_paths {
             if path.exists() {
                 match std::fs::read_to_string(path) {
-                    Ok(content) => {
-                        match serde_yaml::from_str::<Config>(&content) {
-                            Ok(config) => return config,
-                            Err(e) => {
-                                eprintln!("Warning: Failed to parse config {:?}: {}", path, e);
-                            }
+                    Ok(content) => match serde_yaml::from_str::<Config>(&content) {
+                        Ok(config) => return config,
+                        Err(e) => {
+                            eprintln!("Warning: Failed to parse config {:?}: {}", path, e);
                         }
-                    }
+                    },
                     Err(e) => {
                         eprintln!("Warning: Failed to read config {:?}: {}", path, e);
                     }
