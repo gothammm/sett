@@ -1,0 +1,24 @@
+[package]
+name = "sett"
+version = "0.1.0"
+edition = "2021"
+description = "Sett - An open source AI coding agent"
+
+[dependencies]
+tokio = { version = "1", features = ["full"] }
+reqwest = { version = "0.12", features = ["json", "stream"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+anyhow = "1"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+crossterm = "0.28"
+rustyline = "15"
+dirs = "5"
+tokio-stream = "0.1"
+futures = "0.3"
+chrono = "0.4"
+uuid = { version = "1", features = ["v4"] }
+async-trait = "0.1"
