@@ -7,6 +7,12 @@ pub struct TerminalUI {
     quit: bool,
 }
 
+impl Default for TerminalUI {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl TerminalUI {
     pub fn new() -> Self {
         let mut reader = DefaultEditor::new().expect("Failed to create terminal reader");

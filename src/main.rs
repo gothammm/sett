@@ -1,23 +1,16 @@
 #![allow(dead_code)]
 
-mod agent;
-mod config;
-mod llm;
-mod mcp;
-mod tools;
-mod ui;
-
-use agent::{Agent, AgentEvent};
-use config::Config;
-use llm::openrouter::OpenRouterProvider;
-use llm::LLMProvider;
-use mcp::client::MCPClient;
-use mcp::MCPToolAdapter;
+use sett::agent::{Agent, AgentEvent};
+use sett::config::Config;
+use sett::llm::openrouter::OpenRouterProvider;
+use sett::llm::LLMProvider;
+use sett::mcp::client::MCPClient;
+use sett::mcp::MCPToolAdapter;
+use sett::tools::bash::BashTool;
+use sett::tools::filesystem::FileSystemTool;
+use sett::tools::ToolRegistry;
+use sett::ui::terminal::TerminalUI;
 use std::sync::Arc;
-use tools::bash::BashTool;
-use tools::filesystem::FileSystemTool;
-use tools::ToolRegistry;
-use ui::terminal::TerminalUI;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
