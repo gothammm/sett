@@ -1,212 +1,144 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Sett - AI Coding Agent Installer
-# Usage: curl -fsSL https://raw.githubusercontent.com/gothammm/sett/main/install.sh | sh
-
 REPO="gothammm/sett"
-INSTALL_DIR="${HOME}/.local/bin"
+INSTALL_DIR="${INSTALL_DIR:-${HOME}/.local/bin}"
 BINARY_NAME="sett"
-VERSION="${1:-latest}"
 
-# Colors for output
 RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-NC='\033[0m' # No Color
+NC='\033[0m'
 
-info() {
-    echo -e "${GREEN}[info]${NC} $1"
-}
+log_error() { echo -e "${RED}error${NC} $*" >&2; }
 
-warn() {
-    echo -e "${YELLOW}[warn]${NC} $1"
-}
-
-error() {
-    echo -e "${RED}[error]${NC} $1"
-    exit 1
-}
-
-# Detect OS and architecture
 detect_platform() {
-    local os arch
-
-    os=$(uname -s | tr '[:upper:]' '[:lower:]')
-    arch=$(uname -m)
-
-    case "$os" in
-        linux*)
-            OS="linux"
-            ;;
-        darwin*)
-            OS="macos"
-            ;;
-        *)
-            error "Unsupported operating system: $os"
-            ;;
-    esac
-
-    case "$arch" in
-        x86_64|amd64)
-            ARCH="x86_64"
-            ;;
-        aarch64|arm64)
-            ARCH="arm64"
-            ;;
-        *)
-            error "Unsupported architecture: $arch"
-            ;;
-    esac
-
-    info "Detected platform: ${OS}-${ARCH}"
+  local os arch
+  case "$(uname -s)" in
+    Linux*)  os="unknown-linux-gnu";;
+    Darwin*) os="apple-darwin";;
+    *)
+      log_error "Unsupported OS: $(uname -s)"
+      exit 1
+      ;;
+  esac
+  case "$(uname -m)" in
+    x86_64) arch="x86_64";;
+    aarch64|arm64) arch="aarch64";;
+    *)
+      log_error "Unsupported architecture: $(uname -m)"
+      exit 1
+      ;;
+  esac
+  echo "${arch}-${os}"
 }
 
-# Get the latest release version from GitHub
-get_latest_version() {
-    local api_url="https://api.github.com/repos/${REPO}/releases/latest"
-    local version
-
-    if command -v curl >/dev/null 2>&1; then
-        version=$(curl -s "$api_url" | grep '"tag_name"' | cut -d '"' -f 4)
-    elif command -v wget >/dev/null 2>&1; then
-        version=$(wget -qO- "$api_url" | grep '"tag_name"' | cut -d '"' -f 4)
-    else
-        error "curl or wget is required for installation"
-    fi
-
-    if [ -z "$version" ]; then
-        error "Failed to fetch latest version"
-    fi
-
-    echo "$version"
-}
-
-# Download and install the binary
 install_binary() {
-    local version="$1"
-    local asset_name="sett-${OS}-${ARCH}.tar.gz"
-    local download_url="https://github.com/${REPO}/releases/download/${version}/${asset_name}"
-    local tmp_dir
+  local platform version tarball_url checksum_url tmpdir
+  platform="$1"
+  tmpdir=$(mktemp -d)
+  trap 'rm -rf "${tmpdir:-}"' EXIT
 
-    info "Downloading Sett ${version}..."
-    
-    tmp_dir=$(mktemp -d)
-    trap "rm -rf $tmp_dir" EXIT
+  if [[ -z "${version:-}" ]]; then
+    echo "  Fetching latest version..."
+    version=$(curl -sL "https://api.github.com/repos/${REPO}/releases/latest" \
+      | grep '"tag_name":' \
+      | sed -E 's/.*"([^"]+)".*/\1/' || true)
 
-    if command -v curl >/dev/null 2>&1; then
-        curl -L "$download_url" -o "${tmp_dir}/${asset_name}"
-    elif command -v wget >/dev/null 2>&1; then
-        wget "$download_url" -O "${tmp_dir}/${asset_name}"
+    if [[ -z "${version:-}" ]]; then
+      echo "  Could not fetch latest release, trying tags..."
+      version=$(curl -sL "https://api.github.com/repos/${REPO}/tags" \
+        | grep '"name":' \
+        | head -1 \
+        | sed -E 's/.*"([^"]+)".*/\1/' || true)
     fi
 
-    info "Extracting..."
-    tar -xzf "${tmp_dir}/${asset_name}" -C "$tmp_dir"
-
-    # Create install directory if it doesn't exist
-    mkdir -p "$INSTALL_DIR"
-
-    # Move binary to install directory
-    local extracted_binary
-    extracted_binary=$(find "$tmp_dir" -name "$BINARY_NAME" -type f | head -n 1)
-    
-    if [ -z "$extracted_binary" ]; then
-        error "Failed to find binary in archive"
+    if [[ -z "${version:-}" ]]; then
+      echo "  Could not determine latest version."
+      echo "  Use --version VERSION to specify one manually."
+      exit 1
     fi
 
-    mv "$extracted_binary" "${INSTALL_DIR}/${BINARY_NAME}"
-    chmod +x "${INSTALL_DIR}/${BINARY_NAME}"
+    echo "  Latest: ${version}"
+  fi
 
-    info "Sett installed to ${INSTALL_DIR}/${BINARY_NAME}"
-}
+  local tarball_name="${BINARY_NAME}-${platform}.tar.gz"
+  tarball_url="https://github.com/${REPO}/releases/download/${version}/${tarball_name}"
+  checksum_url="https://github.com/${REPO}/releases/download/${version}/${tarball_name}.sha256"
 
-# Check if install directory is in PATH
-check_path() {
-    if [[ ":$PATH:" != *":$INSTALL_DIR:"* ]]; then
-        warn "${INSTALL_DIR} is not in your PATH"
-        echo ""
-        echo "Add it to your shell profile by adding this line:"
-        echo ""
-        case "$SHELL" in
-            */zsh)
-                echo "  echo 'export PATH=\"\$HOME/.local/bin:\$PATH\"' >> ~/.zshrc"
-                echo "  source ~/.zshrc"
-                ;;
-            */bash)
-                echo "  echo 'export PATH=\"\$HOME/.local/bin:\$PATH\"' >> ~/.bashrc"
-                echo "  source ~/.bashrc"
-                ;;
-            *)
-                echo "  export PATH=\"\$HOME/.local/bin:\$PATH\""
-                ;;
-        esac
-        echo ""
-    fi
-}
+  echo "  Downloading ${version} for ${platform}..."
+  curl -fL --progress-bar "${tarball_url}" -o "${tmpdir}/${tarball_name}"
+  curl -sL "${checksum_url}" -o "${tmpdir}/${tarball_name}.sha256"
 
-# Verify installation
-verify_installation() {
-    if command -v "$BINARY_NAME" >/dev/null 2>&1; then
-        info "Installation successful!"
-        echo ""
-        echo "Run 'sett --help' to get started"
-        echo "Set OPENROUTER_API_KEY environment variable before running"
-    else
-        check_path
-        echo ""
-        echo "Run the following to start using Sett:"
-        echo "  ${INSTALL_DIR}/${BINARY_NAME} --help"
-    fi
-}
+  echo "  Verifying checksum..."
+  if command -v sha256sum &>/dev/null; then
+    (cd "${tmpdir}" && sha256sum -c "${tarball_name}.sha256")
+  elif command -v shasum &>/dev/null; then
+    (cd "${tmpdir}" && shasum -a 256 -c "${tarball_name}.sha256")
+  else
+    log_error "No checksum tool found (sha256sum or shasum required)"
+    exit 1
+  fi || {
+    log_error "Checksum verification failed! Aborting."
+    exit 1
+  }
 
-# Build from source as fallback
-build_from_source() {
-    info "Pre-built binary not available, building from source..."
-    
-    if ! command -v cargo >/dev/null 2>&1; then
-        error "Rust toolchain is required for building from source. Install rustup: https://rustup.rs/"
-    fi
-    
-    local tmp_dir
-    tmp_dir=$(mktemp -d)
-    trap "rm -rf $tmp_dir" EXIT
-    
-    info "Cloning repository..."
-    git clone "https://github.com/${REPO}.git" "$tmp_dir"
-    cd "$tmp_dir"
-    
-    info "Building..."
-    cargo build --release
-    
-    mkdir -p "$INSTALL_DIR"
-    cp "target/release/${BINARY_NAME}" "${INSTALL_DIR}/${BINARY_NAME}"
-    chmod +x "${INSTALL_DIR}/${BINARY_NAME}"
-    
-    info "Sett installed to ${INSTALL_DIR}/${BINARY_NAME}"
+  echo "  Extracting binary..."
+  tar -xzf "${tmpdir}/${tarball_name}" -C "${tmpdir}"
+
+  mkdir -p "${INSTALL_DIR}"
+  mv "${tmpdir}/${BINARY_NAME}" "${INSTALL_DIR}/${BINARY_NAME}"
+  chmod +x "${INSTALL_DIR}/${BINARY_NAME}"
+
+  echo ""
+  echo "  Sett ${version} installed to ${INSTALL_DIR}/${BINARY_NAME}"
+
+  if ! echo "${PATH}" | tr ':' '\n' | grep -qx "${INSTALL_DIR}"; then
+    echo "  ${INSTALL_DIR} is not in your PATH"
+    echo "  Add it: export PATH=\"\${HOME}/.local/bin:\$PATH\""
+  else
+    echo "  Run 'sett --help' to get started"
+  fi
 }
 
 main() {
-    echo ""
-    echo "  Sett - AI Coding Agent Installer"
-    echo "  ================================"
-    echo ""
+  local version=""
 
-    detect_platform
+  echo "Sett installer"
+  echo ""
 
-    # Get version
-    if [ "$VERSION" = "latest" ]; then
-        VERSION=$(get_latest_version)
-        info "Latest version: ${VERSION}"
-    fi
+  while [[ $# -gt 0 ]]; do
+    case $1 in
+      --version)
+        version="$2"
+        shift 2
+        ;;
+      --dir)
+        INSTALL_DIR="$2"
+        shift 2
+        ;;
+      --help|-h)
+        echo "Usage: $0 [OPTIONS]"
+        echo ""
+        echo "Install Sett, an open source AI coding agent."
+        echo ""
+        echo "Options:"
+        echo "  --version VERSION  Install a specific version (default: latest)"
+        echo "  --dir PATH         Install to a specific directory (default: ~/.local/bin)"
+        echo "  --help,-h          Show this help message"
+        exit 0
+        ;;
+      *)
+        log_error "Unknown option: $1"
+        exit 1
+        ;;
+    esac
+  done
 
-    # Try to download, fallback to source build
-    if install_binary "$VERSION"; then
-        verify_installation
-    else
-        warn "Failed to download pre-built binary"
-        build_from_source
-        verify_installation
-    fi
+  echo "  Detecting platform..."
+  local platform
+  platform=$(detect_platform)
+  echo "  Platform: ${platform}"
+
+  install_binary "${platform}"
 }
 
-main
+main "$@"
